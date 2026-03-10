@@ -23,10 +23,21 @@ if (!(Test-Path $clusterPath)) {
 if (-not (Test-PgReady)) {
   Write-Output "[db] Iniciando PostgreSQL local na porta $port..."
   $process = Start-Process -FilePath postgres -ArgumentList "-D `"$clusterPath`" -p $port" -PassThru
-  Start-Sleep -Seconds 2
+  $ready = $false
 
-  if (-not (Test-PgReady)) {
-    throw "Não foi possível iniciar o PostgreSQL local na porta $port."
+  for ($attempt = 1; $attempt -le 15; $attempt++) {
+    Start-Sleep -Seconds 1
+    if (Test-PgReady) {
+      $ready = $true
+      break
+    }
+  }
+
+  if (-not $ready) {
+    if ($process.HasExited) {
+      throw "PostgreSQL encerrou durante o startup (exit code: $($process.ExitCode))."
+    }
+    throw "Não foi possível iniciar o PostgreSQL local na porta $port dentro do tempo esperado."
   }
 
   Write-Output "[db] PostgreSQL local iniciado (PID $($process.Id))."
